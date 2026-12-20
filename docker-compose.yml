@@ -1,0 +1,45 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: medrecord-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-medrecord}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-medrecord_dev_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-medrecord}
+    ports:
+      - "${POSTGRES_PORT:-5504}:5432"
+    volumes:
+      - medrecord_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-medrecord} -d ${POSTGRES_DB:-medrecord}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: medrecord-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-medrecord_minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-medrecord_minio_secret}
+    ports:
+      - "${MINIO_PORT:-9004}:9000"
+      - "${MINIO_CONSOLE_PORT:-9014}:9001"
+    volumes:
+      - medrecord_minio:/data
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: medrecord-keycloak
+    command: start-dev
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-medrecord_kc_secret}
+    ports:
+      - "${KEYCLOAK_PORT:-8084}:8080"
+    profiles: ["auth"]
+
+volumes:
+  medrecord_pgdata:
+  medrecord_minio:
