@@ -247,3 +247,7 @@ npm run test:e2e
 1. Branch from `dev` (`git checkout -b feat/<topic>`).
 2. Keep Java classes and Vue components modular (`<=200` lines where practical).
 3. Run `./mvnw test` and `npm run test:e2e` before opening a pull request.
+
+## License
+
+Copyright 2026 Jimit Chavda. Licensed under the [Apache License, Version 2.0](LICENSE).
