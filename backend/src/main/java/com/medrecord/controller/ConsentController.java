@@ -29,8 +29,8 @@ public class ConsentController {
     ) {}
 
     @GetMapping("/patient/{patientId}")
-    public List<ConsentPolicy> list(@PathVariable UUID patientId) {
-        return service.listForPatient(patientId);
+    public List<ConsentPolicy> list(@PathVariable UUID patientId, @AuthenticationPrincipal JwtAuthFilter.UserPrincipal actor) {
+        return service.listForPatient(patientId, actor);
     }
 
     @PostMapping("/patient/{patientId}")

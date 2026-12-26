@@ -64,6 +64,26 @@ class MedRecordIntegrationTests {
         assertThat(audits.findByPatientRecordIdOrderByCreatedAtDesc(pat2.getId()))
                 .anyMatch(a -> "DENIED".equals(a.getDecision()) && "ORG-CITY-CLINIC".equals(a.getActorOrgId()));
 
+        // External partner cannot self-grant consent on unconsented patient (IDOR prevention)
+        mvc.perform(post("/api/consents/patient/" + pat2.getId())
+                        .header("Authorization", "Bearer " + partnerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"granteeOrgId\":\"ORG-CITY-CLINIC\",\"granteeOrgName\":\"City Diagnostic Clinic\",\"scope\":\"FULL\",\"validDays\":30}"))
+                .andExpect(status().isForbidden());
+
+        // List endpoint redacts clinical PHI for unconsented records
+        MvcResult listRes = mvc.perform(get("/api/records")
+                        .header("Authorization", "Bearer " + partnerToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode listJson = mapper.readTree(listRes.getResponse().getContentAsString());
+        for (JsonNode item : listJson) {
+            if ("pat-1002".equals(item.get("fhirId").asString())) {
+                assertThat(item.get("bloodType").asString()).isEqualTo("RESTRICTED");
+                assertThat(item.get("allergiesJson").asString()).isEqualTo("[]");
+            }
+        }
+
         MvcResult grantRes = mvc.perform(post("/api/consents/patient/" + pat2.getId())
                         .header("Authorization", "Bearer " + providerToken)
                         .contentType(MediaType.APPLICATION_JSON)
