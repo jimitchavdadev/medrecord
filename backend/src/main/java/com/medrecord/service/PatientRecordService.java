@@ -30,8 +30,41 @@ public class PatientRecordService {
         this.mapper = mapper;
     }
 
-    public List<PatientRecord> listAll() {
-        return patients.findAll();
+    public record PatientSummary(
+            UUID id,
+            String fhirId,
+            String givenName,
+            String familyName,
+            String birthDate,
+            String gender,
+            String bloodType,
+            String allergiesJson,
+            String conditionsJson,
+            String medicationsJson,
+            String custodianOrgId,
+            int currentVersion,
+            Instant updatedAt
+    ) {}
+
+    public List<PatientSummary> listAll(JwtAuthFilter.UserPrincipal actor) {
+        return patients.findAll().stream().map(rec -> {
+            boolean allowed = consentService.hasActiveAccess(rec, actor, "READ");
+            return new PatientSummary(
+                    rec.getId(),
+                    rec.getFhirId(),
+                    rec.getGivenName(),
+                    rec.getFamilyName(),
+                    allowed ? rec.getBirthDate() : "RESTRICTED",
+                    rec.getGender(),
+                    allowed ? rec.getBloodType() : "RESTRICTED",
+                    allowed ? rec.getAllergiesJson() : "[]",
+                    allowed ? rec.getConditionsJson() : "[]",
+                    allowed ? rec.getMedicationsJson() : "[]",
+                    rec.getCustodianOrgId(),
+                    rec.getCurrentVersion(),
+                    rec.getUpdatedAt()
+            );
+        }).toList();
     }
 
     public PatientRecord getById(UUID id, JwtAuthFilter.UserPrincipal actor) {

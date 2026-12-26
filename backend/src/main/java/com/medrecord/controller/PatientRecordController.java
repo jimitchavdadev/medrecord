@@ -44,8 +44,8 @@ public class PatientRecordController {
     ) {}
 
     @GetMapping("/api/records")
-    public List<PatientRecord> list() {
-        return service.listAll();
+    public List<PatientRecordService.PatientSummary> list(@AuthenticationPrincipal JwtAuthFilter.UserPrincipal actor) {
+        return service.listAll(actor);
     }
 
     @GetMapping("/api/records/{id}")
