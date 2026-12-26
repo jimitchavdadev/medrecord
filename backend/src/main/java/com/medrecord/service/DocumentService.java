@@ -50,7 +50,9 @@ public class DocumentService {
             byte[] bytes = file.getBytes();
             String sha256 = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
             String fhirDocId = "doc-" + UUID.randomUUID().toString().substring(0, 8);
-            String objectKey = patient.getFhirId() + "/" + fhirDocId + "-" + (file.getOriginalFilename() != null ? file.getOriginalFilename() : "document.bin");
+            String rawName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "document.bin";
+            String safeName = rawName.replaceAll("[^a-zA-Z0-9._-]", "_");
+            String objectKey = patient.getFhirId() + "/" + fhirDocId + "-" + safeName;
 
             storage.upload(objectKey, bytes, file.getContentType());
 

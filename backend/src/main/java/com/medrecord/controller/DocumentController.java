@@ -39,8 +39,9 @@ public class DocumentController {
     @GetMapping("/{documentId}/download")
     public ResponseEntity<byte[]> download(@PathVariable UUID documentId, @AuthenticationPrincipal JwtAuthFilter.UserPrincipal actor) {
         DocumentService.DownloadedDocument doc = service.download(documentId, actor);
+        String safeTitle = doc.metadata().getTitle().replaceAll("[^a-zA-Z0-9._-]", "_");
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + doc.metadata().getTitle() + "\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + safeTitle + "\"")
                 .contentType(MediaType.parseMediaType(doc.metadata().getContentType()))
                 .body(doc.bytes());
     }

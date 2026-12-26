@@ -27,8 +27,14 @@ public class ConsentService {
         this.audits = audits;
     }
 
-    public List<ConsentPolicy> listForPatient(UUID patientId) {
-        return consents.findByPatientRecordIdOrderByCreatedAtDesc(patientId);
+    public List<ConsentPolicy> listForPatient(UUID patientId, JwtAuthFilter.UserPrincipal actor) {
+        PatientRecord patient = patients.findById(patientId)
+                .orElseThrow(() -> new NoSuchElementException("Patient record not found"));
+        boolean isCustodian = patient.getCustodianOrgId().equals(actor.orgId()) || "ADMIN".equals(actor.role());
+        if (isCustodian) {
+            return consents.findByPatientRecordIdOrderByCreatedAtDesc(patientId);
+        }
+        return consents.findByPatientRecordIdAndGranteeOrgIdAndStatus(patientId, actor.orgId(), "ACTIVE");
     }
 
     @Transactional
@@ -41,6 +47,11 @@ public class ConsentService {
         }
         PatientRecord patient = patients.findById(patientId)
                 .orElseThrow(() -> new NoSuchElementException("Patient record not found"));
+        if (!patient.getCustodianOrgId().equals(actor.orgId()) && !"ADMIN".equals(actor.role())) {
+            audits.save(new AccessAuditLog(patient.getId(), patient.getFhirId(), actor.email(), actor.orgId(),
+                    "GRANT_CONSENT", "DENIED", "Only custodian organization or ADMIN can grant consent"));
+            throw new AccessDeniedException("Only custodian organization or ADMIN can grant consent");
+        }
 
         ConsentPolicy policy = new ConsentPolicy();
         policy.setPatientRecordId(patient.getId());
@@ -63,6 +74,11 @@ public class ConsentService {
                 .orElseThrow(() -> new NoSuchElementException("Consent policy not found"));
         PatientRecord patient = patients.findById(policy.getPatientRecordId())
                 .orElseThrow(() -> new NoSuchElementException("Patient record not found"));
+        if (!patient.getCustodianOrgId().equals(actor.orgId()) && !"ADMIN".equals(actor.role())) {
+            audits.save(new AccessAuditLog(patient.getId(), patient.getFhirId(), actor.email(), actor.orgId(),
+                    "REVOKE_CONSENT", "DENIED", "Only custodian organization or ADMIN can revoke consent"));
+            throw new AccessDeniedException("Only custodian organization or ADMIN can revoke consent");
+        }
 
         policy.setStatus("REVOKED");
         policy.setUpdatedAt(Instant.now());
@@ -97,6 +113,17 @@ public class ConsentService {
 
         audits.save(new AccessAuditLog(patient.getId(), patient.getFhirId(), actor.email(), actor.orgId(),
                 action, "ALLOWED", "Verified active consent policy"));
+    }
+
+    public boolean hasActiveAccess(PatientRecord patient, JwtAuthFilter.UserPrincipal actor, String requiredScope) {
+        if (patient.getCustodianOrgId().equals(actor.orgId()) || "ADMIN".equals(actor.role())) {
+            return true;
+        }
+        Instant now = Instant.now();
+        return consents.findByPatientRecordIdAndGranteeOrgIdAndStatus(patient.getId(), actor.orgId(), "ACTIVE")
+                .stream()
+                .filter(p -> p.getExpiresAt().isAfter(now))
+                .anyMatch(p -> scopeSatisfies(p.getScope(), requiredScope));
     }
 
     private boolean scopeSatisfies(String granted, String required) {

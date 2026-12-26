@@ -1,0 +1,4 @@
+# End-to-End Test Report — MedRecord
+
+- **Backend JUnit Integration (`MedRecordIntegrationTests` against live PostgreSQL `5504` + MinIO `9004`):** Verified `401` unauth, partner `200` on consented `pat-1001`, partner `403` on unconsented `pat-1002`, partner `403` on self-granting consent (IDOR fix), PHI redaction (`RESTRICTED`) on `GET /api/records`, custodian grant -> partner `200` -> revoke -> `403`, immutable `RecordVersion` increment, and MinIO upload/download round-trip.
+- **Playwright E2E (`frontend/e2e/medrecord.spec.ts` against Spring Boot JAR `8104` + Nuxt SSR `4104`):** Verified custodian login, creating FHIR patient, exporting FHIR R4 Bundle, saving new clinical version, granting & revoking consent, `page.reload()` persistence, and desktop (`1440x900`), tablet (`768x1024`), mobile (`390x844`) responsive viewports with zero horizontal overflow and zero console/page errors.
